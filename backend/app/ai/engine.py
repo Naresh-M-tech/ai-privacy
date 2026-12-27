@@ -229,20 +229,85 @@ def detect_policy_changes(old_text: str, new_text: str) -> Dict[str, Any]:
     }
 
 
-def _try_llm_summary(text: str) -> Optional[str]:
-    if settings.LLM_PROVIDER.lower() != "openai" or not settings.LLM_API_KEY:
+def _call_gemini(prompt: str, max_tokens: int = 350) -> Optional[str]:
+    if not settings.LLM_API_KEY:
         return None
+    model = settings.LLM_MODEL or "gemini-3.5-flash-lite"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.1, "maxOutputTokens": max_tokens},
+    }
+    try:
+        import httpx
+
+        with httpx.Client(timeout=30.0) as client:
+            resp = client.post(url, params={"key": settings.LLM_API_KEY}, json=payload)
+            if resp.status_code != 200:
+                return None
+            data = resp.json()
+            candidates = data.get("candidates") or []
+            if not candidates:
+                return None
+            parts = candidates[0].get("content", {}).get("parts") or []
+            text_out = "".join(p.get("text", "") for p in parts).strip()
+            return text_out or None
+    except Exception:
+        return None
+
+
+def _try_llm_summary(text: str) -> Optional[str]:
+    provider = settings.LLM_PROVIDER.lower()
+    if not settings.LLM_API_KEY or provider not in ("openai", "gemini"):
+        return None
+    prompt = (
+        "Summarize this mobile app privacy policy concisely in 4 bullet points covering: "
+        "1) data collection, 2) third-party sharing, 3) retention & deletion, and 4) AI model training. "
+        "Only state facts explicitly written in the text; do not speculate.\n\n"
+        f"Policy text:\n{text[:12000]}"
+    )
+    if provider == "gemini":
+        return _call_gemini(prompt, max_tokens=350)
     try:
         from openai import OpenAI
         client = OpenAI(api_key=settings.LLM_API_KEY)
         resp = client.chat.completions.create(
             model=settings.LLM_MODEL,
             messages=[
-                {"role": "system", "content": "Summarize this mobile app privacy policy concisely in 4 bullet points covering collection, third-party sharing, retention/deletion, and AI training. Only state what is explicitly written."},
-                {"role": "user", "content": text[:12000]},
+                {"role": "system", "content": "Only state what is explicitly written in the privacy policy."},
+                {"role": "user", "content": prompt},
             ],
             temperature=0.1,
             max_tokens=300,
+        )
+        return resp.choices[0].message.content
+    except Exception:
+        return None
+
+
+def _try_llm_rag_answer(question: str, context_snippets: List[str]) -> Optional[str]:
+    provider = settings.LLM_PROVIDER.lower()
+    if not settings.LLM_API_KEY or provider not in ("openai", "gemini"):
+        return None
+    context = "\n".join(f"- {s}" for s in context_snippets)
+    prompt = (
+        "Answer the privacy question strictly using ONLY the excerpt sentences below. "
+        "If the excerpts do not answer the question, say 'Insufficient evidence in the provided policy text.'\n\n"
+        f"Excerpts:\n{context}\n\nQuestion: {question}"
+    )
+    if provider == "gemini":
+        return _call_gemini(prompt, max_tokens=200)
+    try:
+        from openai import OpenAI
+        client = OpenAI(api_key=settings.LLM_API_KEY)
+        resp = client.chat.completions.create(
+            model=settings.LLM_MODEL,
+            messages=[
+                {"role": "system", "content": "Answer strictly from the provided policy excerpts."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.1,
+            max_tokens=200,
         )
         return resp.choices[0].message.content
     except Exception:
@@ -322,7 +387,9 @@ def answer_privacy_question(text: str, question: str, source_reference: Optional
             "citations": [],
             "model_method": "tfidf-rag-v1",
         }
-    answer = " ".join(m["sentence"] for m in matches[:2])
+    llm_answer = _try_llm_rag_answer(question, [m["sentence"] for m in matches])
+    answer = llm_answer or " ".join(m["sentence"] for m in matches[:2])
+    method = f"llm-{settings.LLM_MODEL}+tfidf-rag-v1" if llm_answer else "tfidf-rag-v1"
     top_score = matches[0]["score"]
     return {
         "question": question,
@@ -337,5 +404,5 @@ def answer_privacy_question(text: str, question: str, source_reference: Optional
             }
             for m in matches
         ],
-        "model_method": "tfidf-rag-v1",
+        "model_method": method,
     }
