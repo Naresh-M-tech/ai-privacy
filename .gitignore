@@ -1,0 +1,79 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+parts/
+var/
+*.egg-info/
+.installed.cfg
+*.egg
+venv/
+ENV/
+env/
+.venv/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.next/
+dist/
+build/
+
+# Android
+*.apk
+*.aab
+local.properties
+.gradle/
+.idea/
+*.iml
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.keystore
+*.jks
+signing.properties
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Env & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.crt
+secrets.json
+
+# IDE
+.vscode/
+*.swp
+*.swo
+
+# Logs & caches
+*.log
+logs/
+.pytest_cache/
+.ruff_cache/
+
+# Local SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Research data (large, version separately; keep small reference catalog)
+research-data/*.json
+!research-data/tracker-catalog.json

@@ -1,0 +1,15 @@
+{
+  "description": "Reference tracker/SDK domain signatures used by PrivacyScope AI research pipeline (clearly labeled non-exhaustive catalog).",
+  "trackers": [
+    { "name": "Google Analytics", "domain": "google-analytics.com", "company": "Google", "category": "analytics" },
+    { "name": "Firebase Analytics", "domain": "app-measurement.com", "company": "Google", "category": "analytics" },
+    { "name": "Google AdMob / DoubleClick", "domain": "doubleclick.net", "company": "Google", "category": "advertising" },
+    { "name": "Meta Pixel", "domain": "connect.facebook.net", "company": "Meta", "category": "advertising" },
+    { "name": "AppsFlyer", "domain": "appsflyer.com", "company": "AppsFlyer", "category": "attribution" },
+    { "name": "Adjust", "domain": "adjust.com", "company": "Adjust", "category": "attribution" },
+    { "name": "Mixpanel", "domain": "mixpanel.com", "company": "Mixpanel", "category": "analytics" },
+    { "name": "Amplitude", "domain": "amplitude.com", "company": "Amplitude", "category": "analytics" },
+    { "name": "Sentry", "domain": "sentry.io", "company": "Sentry", "category": "crash_reporting" },
+    { "name": "OneSignal", "domain": "onesignal.com", "company": "OneSignal", "category": "push_notifications" }
+  ]
+}
