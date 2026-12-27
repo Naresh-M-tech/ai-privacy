@@ -44,7 +44,8 @@ export default function OverviewPage() {
           if (devsRes.status === 'fulfilled') setDeviceCount(devsRes.value.data.length)
         }
       } catch {
-        setError('Unable to reach backend API. Verify FastAPI is running on port 8000.')
+        const apiTarget = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+        setError(`Unable to reach backend API at ${apiTarget}. Verify the backend is live and allows this origin in BACKEND_CORS_ORIGINS.`)
       } finally {
         setLoading(false)
       }
