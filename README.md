@@ -1,92 +1,228 @@
 # PrivacyScope AI
 
-AI-Powered Mobile Application Privacy Intelligence, Data Collection Analysis, and Behavioral Monitoring Platform.
+**AI-Powered Mobile Application Privacy Intelligence, Data Collection Analysis, and Behavioral Monitoring Platform**
 
-**Repository:** https://github.com/Naresh-M-tech/ai-privacy
+PrivacyScope AI combines an **on-device Android privacy scanner** with a **global app intelligence platform**, powered by FastAPI, Supabase PostgreSQL, Google Gemini LLM (with automatic TF-IDF NLP fallback), and a React cybersecurity dashboard.
 
-## Verified Build, Test & Integration Status
+---
 
-| Criterion | Status | Evidence |
-|-----------|--------|----------|
-| Backend starts successfully | Verified | Uvicorn served `/health/ready` → `200 {"status":"ready","database":"connected"}` |
-| Supabase PostgreSQL 17.12 | Verified | All 22 tables + `alembic_version` migrated with RLS enabled, 43 indexes, and seeded via Session Pooler |
-| Google Gemini LLM integration | Verified | Live `gemini-3.5-flash-lite` summarization & RAG Q&A verified (auto-fallback to TF-IDF NLP if unset/unavailable) |
-| Backend unit & integration tests | Verified | `pytest`: **6 passed** (auth, scan ingestion, AI, RAG Q&A, risk, comparison, reports, monitoring, cross-user isolation) |
-| Backend lint | Verified | `ruff check app tests`: **All checks passed** |
-| Live API pipeline script | Verified | `scripts/verify_pipeline.py` vs live FastAPI + Supabase: Health, Login, `/me`, Apps, Search, Trackers (19), AI all `200` |
-| Web dashboard typecheck & build | Verified | `tsc --noEmit` passed; `vite build` succeeded |
-| Web dashboard tests | Verified | `vitest`: **2 passed** |
-| Android unit tests | Verified | `testDebugUnitTest`: **4 passed** (`PrivacyRiskEngineTest`) |
-| Android Debug APK | Verified | Built locally (`app-debug.apk`, 17.8 MB) AND uploaded by GitHub Actions CI |
-| GitHub Actions CI | Verified | All 3 jobs passing on `main` (Backend, Web Dashboard, Android APK) |
-| Render / Vercel live hosting | Ready to deploy | Use `render.yaml` (backend) and `web-dashboard/vercel.json` (frontend) |
-| Emulator / physical device install | Not verified | No device/emulator attached during this session |
-| Signed release APK | Pending credentials | Supply a private keystore; never commit signing secrets |
+## Live Deployments
+
+- **Web Dashboard (Vercel):** https://ai-privacy-woad.vercel.app/
+- **Backend API (Render):** https://ai-privacy-j7ln.onrender.com
+- **Interactive API Docs (Swagger):** https://ai-privacy-j7ln.onrender.com/docs
+- **Health Check:** https://ai-privacy-j7ln.onrender.com/health/ready
+- **Database:** Supabase PostgreSQL 17 (with Row-Level Security enabled)
+
+---
+
+## Overview
+
+PrivacyScope AI investigates mobile application privacy through two complementary systems:
+
+### System A — Android Device Privacy Scanner
+Native Kotlin & Jetpack Compose application (`com.privacyscope.android`) featuring 17 screens:
+- Visible installed application discovery within Android package visibility restrictions
+- App metadata, version tracking, and requested vs. granted permission inspection
+- Sensitive permission categorization & background access capability assessment
+- User-authorized `UsageStatsManager` activity timeline (graceful handling when denied)
+- Consent-based Android `VpnService` local metadata monitor (IP headers only — **never** decrypts HTTPS payloads; unknown app attribution is labeled `unknown`)
+- Local SQLite scan history & transparent preliminary exposure scoring
+- Optional backend synchronization over HTTPS with JWT authentication
+
+### System B — Global App Intelligence Platform
+Cloud-backed investigation engine independent of device installation:
+- Search applications by name, package ID, developer, or category
+- Automated privacy policy fetching (`httpx` + `BeautifulSoup` + `tenacity` retries + SHA-256 content hashing & diff detection)
+- Structured personal data category & third-party processor extraction
+- AI model training disclosure detection (`training_disclosed`, `training_restricted`, `mixed_disclosure`, `unknown`)
+- Known SDK & tracker domain signature catalog (analytics, advertising, attribution, crash reporting)
+- Evidence-grounded RAG Q&A powered by **Google Gemini (`gemini-3.5-flash-lite`)** with automatic TF-IDF extractive fallback
+- Side-by-side application privacy comparison
+- Structured JSON & downloadable Markdown privacy reports
+
+---
+
+## Architecture
+
+```
+Android App (Kotlin · Jetpack Compose · SQLite · VPNService · OkHttp)
+                                │
+                                │  HTTPS REST + JWT (user consent)
+                                ▼
+FastAPI Backend (/api/v1/*)  [Render Docker]
+  ├── Auth & Ownership Isolation (bcrypt + JWT)
+  ├── Device & Scan Ingestion Service
+  ├── Global App Research Pipeline (httpx · BeautifulSoup · SHA-256 Diff)
+  ├── AI Privacy Engine (Gemini 3.5 Flash Lite + TF-IDF Taxonomy & RAG)
+  ├── Transparent Risk Engine (Verified · Disclosed · Inferred · Unknown)
+  ├── Monitoring Metadata Service (Tracker Signature Matching)
+  └── Report Generator (JSON & Markdown Export)
+                                │
+                                ▼
+Supabase PostgreSQL 17 (22 Normalized Tables · RLS Enabled · 43 Indexes)
+                                ▲
+                                │
+React + TypeScript + Vite + Tailwind Cybersecurity Dashboard  [Vercel]
+```
+
+### Evidence Model
+Every finding explicitly separates evidence provenance:
+- **`verified`** — directly observed via Android system APIs
+- **`disclosed`** — extracted from the developer's official privacy policy text
+- **`inferred`** — derived from observed metadata (e.g., known tracker domain matches)
+- **`unknown`** — missing evidence; lowers `evidence_coverage` instead of assuming malicious intent
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+|-------|-------------|
+| **Android App** | Kotlin, Jetpack Compose, Material 3, Navigation Compose, Coroutines, OkHttp, SQLite, WorkManager, `PackageManager`, `AppOpsManager`, `UsageStatsManager`, `VpnService` |
+| **Backend API** | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, `psycopg2`, `bcrypt`, `python-jose` (JWT), `httpx`, `BeautifulSoup4`, `tenacity` |
+| **AI / NLP** | Google Gemini API (`gemini-3.5-flash-lite`), optional OpenAI integration, `scikit-learn` TF-IDF extractive summarization & semantic RAG retrieval |
+| **Database** | Supabase PostgreSQL 17 (with dialect-agnostic SQLite fallback for local development & unit tests) |
+| **Web Dashboard** | React 18, TypeScript, Vite, Tailwind CSS, React Router, Axios, Recharts, Lucide Icons |
+| **DevOps & CI/CD** | Docker, Docker Compose, GitHub Actions (`ruff`, `pytest`, `tsc`, `vite build`, `vitest`, Gradle APK build), Render, Vercel |
+
+---
 
 ## Repository Structure
 
-```
+```text
 PrivacyScopeAI/
-  android-app/          # Native Kotlin + Jetpack Compose app (17 screens, VPNService, SQLite, OkHttp)
-  backend/              # FastAPI + SQLAlchemy + Alembic + AI/NLP (Gemini + TF-IDF) + Risk Engine + Reports
-  web-dashboard/        # React + TypeScript + Vite + Tailwind dark cybersecurity dashboard (14 pages)
-  research-data/        # Reference tracker/SDK signatures
-  scripts/              # Live end-to-end API verification script
-  docs/                 # Architecture, API, deployment, APK install, testing, security limitations
-  .github/workflows/    # GitHub Actions CI pipeline
-  docker-compose.yml    # Local Postgres + Redis + Backend + Web stack
-  render.yaml           # Render backend deployment blueprint
+├── android-app/          # Native Android app (Kotlin, Jetpack Compose, 17 screens, VPNService)
+├── backend/              # FastAPI server, SQLAlchemy models, Alembic, AI/Risk/Research/Report engines
+│   ├── app/
+│   │   ├── ai/           # Gemini + TF-IDF policy analyzer, diffing, RAG Q&A
+│   │   ├── api/          # Versioned REST endpoints (/api/v1/*)
+│   │   ├── core/         # Settings, logging, bcrypt & JWT security
+│   │   ├── database/     # Dialect-agnostic types, session, seed script
+│   │   ├── models/       # 22 normalized SQLAlchemy ORM models
+│   │   ├── reports/      # JSON & Markdown report builder
+│   │   ├── research/     # Policy fetcher, normalizer & tracker matcher
+│   │   └── risk_engine/  # Configurable evidence-based exposure scorer
+│   ├── alembic/          # Database migration scripts
+│   ├── tests/            # pytest unit & integration tests
+│   └── Dockerfile        # Production container (dynamic $PORT)
+├── web-dashboard/        # React + TypeScript + Vite cybersecurity dashboard (14 pages)
+│   ├── src/              # Components, layouts, pages, API client, types
+│   ├── tests/            # Vitest test suite
+│   └── vercel.json       # SPA routing configuration
+├── research-data/        # Reference tracker/SDK domain catalog
+├── scripts/              # End-to-end live API verification script
+├── docs/                 # Architecture, API, deployment, APK install, security & testing guides
+├── .github/workflows/    # GitHub Actions CI pipeline
+├── docker-compose.yml    # Local full-stack Docker environment
+└── render.yaml           # Render deployment blueprint
 ```
 
-## Deploy to Render (Backend)
-
-1. Go to Render → **New** → **Blueprint** (or **Web Service**) → connect `Naresh-M-tech/ai-privacy`.
-2. Render automatically reads `render.yaml` (`rootDir: backend`, `PYTHON_VERSION: 3.12.10`, `healthCheckPath: /health/ready`).
-3. Supply these secret environment variables in Render (never commit them):
-   - `DATABASE_URL`: Supabase Session Pooler URI (`postgresql+psycopg2://postgres.<ref>:<PASSWORD>@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require`)
-   - `BACKEND_CORS_ORIGINS`: JSON array or comma-separated list including your Vercel URL, e.g. `https://your-app.vercel.app,http://localhost:5173`
-   - `LLM_API_KEY`: Your Google AI Studio (Gemini) API key (`LLM_PROVIDER=gemini`, `LLM_MODEL=gemini-3.5-flash-lite`)
-4. Once live, verify `https://<your-render-service>.onrender.com/health/ready` returns `{"status":"ready","database":"connected"}`.
-
-## Deploy to Vercel (Web Dashboard)
-
-1. Go to Vercel → **Add New Project** → import `Naresh-M-tech/ai-privacy`.
-2. Set **Root Directory** to `web-dashboard`.
-3. Add environment variable:
-   - `VITE_API_BASE_URL`: `https://<your-render-service>.onrender.com` (no trailing slash)
-4. Deploy — `web-dashboard/vercel.json` handles SPA routing automatically.
-5. Add your final Vercel domain to `BACKEND_CORS_ORIGINS` on Render and redeploy Render if needed.
+---
 
 ## Local Development
 
-### Backend (FastAPI)
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m app.database.seed
-.\.venv\Scripts\uvicorn.exe app.main:app --reload
-```
-API docs: http://localhost:8000/docs  
-Seeded demo login (development only): `demo@privacyscope.ai` / `PrivacyDemo123!`
+### Prerequisites
+- Python 3.12+
+- Node.js 20+
+- JDK 17–23 & Android SDK (for building the Android app)
+- Optional: Docker & Docker Compose
 
-### Web Dashboard (React + Vite)
-```powershell
+### 1. Backend (FastAPI)
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp ../.env.example .env
+# Edit .env with DATABASE_URL (PostgreSQL/Supabase or sqlite:///./privacyscope.db)
+# and optional LLM_PROVIDER=gemini + LLM_API_KEY
+python -m app.database.seed
+uvicorn app.main:app --reload
+```
+- API Docs: `http://localhost:8000/docs`
+- Local development demo login: `demo@privacyscope.ai` / `PrivacyDemo123!`
+
+### 2. Web Dashboard (React + Vite)
+```bash
 cd web-dashboard
 npm install
 npm run dev
 ```
-Dashboard: http://localhost:5173
+- Dashboard: `http://localhost:5173` (automatically proxies `/api` and `/health` to `http://127.0.0.1:8000`)
 
-### Android APK Installation
+### 3. Android Application
+1. Open `android-app/` in Android Studio, or build from the command line:
+   ```bash
+   cd android-app
+   gradle --no-daemon testDebugUnitTest assembleDebug
+   ```
+2. Install the generated debug APK (`android-app/app/build/outputs/apk/debug/app-debug.apk`):
+   ```bash
+   adb install -r android-app/app/build/outputs/apk/debug/app-debug.apk
+   adb shell am start -n com.privacyscope.android/.MainActivity
+   ```
+3. In the app **Settings** screen, point the backend URL to `https://ai-privacy-j7ln.onrender.com` (or `http://10.0.2.2:8000` for a local emulator backend).
+
+### 4. Docker Compose (Optional Local Stack)
 ```bash
-adb install -r android-app/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n com.privacyscope.android/.MainActivity
+docker compose up --build
 ```
 
-## Key Security Principles
-- Permissions indicate technical capability — they do NOT prove data collection.
-- Missing policy disclosures reduce `evidence_coverage` instead of assuming malice.
-- `PrivacyVpnService` inspects IP header metadata only; encrypted HTTPS payloads are never inspected.
-- Unknown network app attribution is explicitly labeled `unknown`.
-- Never commit `.env`, database passwords, LLM API keys, or Android signing keystores.
+---
 
-See `docs/` for detailed documentation.
+## API Overview
+
+Full interactive reference available at `/docs` and in [docs/api.md](docs/api.md).
+
+| Domain | Key Endpoints |
+|--------|---------------|
+| **Health** | `GET /health`, `GET /health/ready`, `GET /health/live` |
+| **Auth** | `POST /api/v1/auth/register`, `login`, `refresh`, `GET /api/v1/auth/me` |
+| **Devices & Scans** | `POST /api/v1/devices/register`, `GET /api/v1/devices`, `POST /api/v1/scans`, `GET /api/v1/scans/{id}/report` |
+| **Apps & Permissions** | `GET /api/v1/apps`, `GET /api/v1/apps/search`, `GET /api/v1/apps/{id}/details`, `POST /api/v1/permissions/analyze` |
+| **Intelligence** | `GET /api/v1/intelligence/apps`, `POST /api/v1/intelligence/analyze`, `findings`, `trackers`, `policies` |
+| **AI Analysis** | `POST /api/v1/ai/policy-analysis`, `data-category-extraction`, `privacy-summary`, `question`, `compare-apps` |
+| **Risk Engine** | `POST /api/v1/risk/assess`, `GET /api/v1/risk/history`, `GET /api/v1/risk/{app_id}` |
+| **Monitoring** | `POST /api/v1/monitoring/sessions`, `sessions/stop`, `events`, `GET /api/v1/monitoring/events` |
+| **Reports** | `POST /api/v1/reports/generate`, `GET /api/v1/reports`, `GET /api/v1/reports/{id}/export/markdown` |
+
+---
+
+## Testing & Verification
+
+```bash
+# Backend
+cd backend && ruff check app tests && pytest -v tests/
+
+# Web Dashboard
+cd web-dashboard && npx tsc --noEmit && npm run build && npm test
+
+# Android
+cd android-app && gradle --no-daemon testDebugUnitTest assembleDebug
+
+# Live end-to-end API check
+python scripts/verify_pipeline.py https://ai-privacy-j7ln.onrender.com
+```
+
+---
+
+## Security & Ethical Principles
+
+- **Permissions ≠ data collection:** Requested or granted permissions indicate technical capability, not proven data exfiltration.
+- **No HTTPS payload inspection:** `PrivacyVpnService` inspects packet header metadata only; encrypted TLS traffic is never decrypted.
+- **Missing disclosures ≠ malice:** Absence of an analyzed privacy policy reduces `evidence_coverage` rather than assuming malicious intent.
+- **Honest attribution:** Unattributed network traffic is labeled `unknown`.
+- **No secrets in source control:** `.env`, database credentials, LLM API keys, and Android signing keystores are strictly excluded via `.gitignore`.
+- **No access-control bypasses:** Respects Android package visibility, standard APIs, and ethical policy fetching limits.
+
+---
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [API Reference](docs/api.md)
+- [Deployment Guide (Supabase, Render, Vercel)](docs/deployment.md)
+- [Android APK Installation Guide](docs/apk-installation.md)
+- [Testing Guide](docs/testing.md)
+- [Security Limitations](docs/security-limitations.md)
