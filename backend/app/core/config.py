@@ -15,9 +15,10 @@ class Settings(BaseSettings):
     APP_SECRET_KEY: str = secrets.token_urlsafe(32)
     API_V1_STR: str = "/api/v1"
 
-    # --- Database ---
+    # --- Database / Supabase ---
     DATABASE_URL: str = "sqlite:///./privacyscope.db"
     TEST_DATABASE_URL: str = "sqlite:///./privacyscope_test.db"
+    SUPABASE_URL: Optional[str] = None
 
     # --- Redis ---
     REDIS_URL: str = "redis://localhost:6379/0"
