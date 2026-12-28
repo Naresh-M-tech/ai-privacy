@@ -44,9 +44,25 @@ export default function Layout() {
   const hasToken = Boolean(localStorage.getItem('access_token'))
 
   useEffect(() => {
-    getHealth()
-      .then(() => setBackendOk(true))
-      .catch(() => setBackendOk(false))
+    let active = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const check = () => {
+      getHealth()
+        .then(() => {
+          if (active) setBackendOk(true)
+        })
+        .catch(() => {
+          if (active) {
+            setBackendOk(false)
+            timer = setTimeout(check, 15000)
+          }
+        })
+    }
+    check()
+    return () => {
+      active = false
+      if (timer) clearTimeout(timer)
+    }
   }, [])
 
   const handleLogout = () => {
